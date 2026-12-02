@@ -1,0 +1,45 @@
+{% extends "portfolio/base.html" %}
+{% block content %}
+  <section class="conversation-page">
+    <header class="conversation-header">
+      <a class="back-link" href="{% url 'messaging:inbox' %}">← Inbox</a>
+      <div class="conversation-person">
+        <img class="conversation-avatar" src="{{ other_user.profile.image.url }}" data-fallback-url="{{ profile_image_fallback_url }}" alt="">
+        <div>
+          <span class="eyebrow">Private conversation</span>
+          <h1>{{ other_user.username }}</h1>
+        </div>
+      </div>
+      <a class="small-link" href="{% url 'user-posts' other_user.username %}">View public stories</a>
+    </header>
+
+    <div class="direct-message-list chat-theme-{{ user.profile.chat_background }}" aria-live="polite">
+      {% for message in direct_messages %}
+        <article class="direct-message{% if message.sender_id == user.pk %} direct-message-mine{% endif %}">
+          <div class="direct-message-meta">
+            <strong>{% if message.sender_id == user.pk %}You{% else %}{{ other_user.username }}{% endif %}</strong>
+            <time datetime="{{ message.sent_at|date:'c' }}">{{ message.sent_at|date:"M d · g:i a" }}</time>
+          </div>
+          <p>{{ message.body|linebreaksbr }}</p>
+        </article>
+      {% empty %}
+        <div class="empty-state">
+          <h2>Say hello.</h2>
+          <p>This is the start of your private conversation.</p>
+        </div>
+      {% endfor %}
+    </div>
+
+    <form class="message-composer" method="post">
+      {% csrf_token %}
+      {{ message_form.body }}
+      {% for error in message_form.body.errors %}
+        <div class="field-error" role="alert">{{ error }}</div>
+      {% endfor %}
+      <div class="message-composer-footer">
+        <span>Only you and {{ other_user.username }} can read this chat.</span>
+        <button class="btn btn-primary" type="submit">Send message</button>
+      </div>
+    </form>
+  </section>
+{% endblock content %}

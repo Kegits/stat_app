@@ -1,0 +1,61 @@
+{% extends "portfolio/base.html" %}
+{% block content %}
+  <section class="hero-panel profile-hero profile-theme-{{ profile.profile_background }}">
+    <span class="eyebrow">Community voice</span>
+    <h1>{{ view.kwargs.username }}’s stories.</h1>
+    <p>{{ page_obj.paginator.count }} {% if page_obj.paginator.count == 1 %}story{% else %}stories{% endif %} shared with the community.</p>
+    <div class="hero-actions">
+      <a class="btn btn-hero" href="{% url 'portfolio-home' %}">Explore all stories <span aria-hidden="true">↗</span></a>
+      {% if user.is_authenticated and user.username != view.kwargs.username %}
+        <form action="{% url 'messaging:start-with-user' view.kwargs.username %}" method="post">
+          {% csrf_token %}
+          <button class="btn btn-outline-light" type="submit">Message {{ view.kwargs.username }}</button>
+        </form>
+      {% endif %}
+    </div>
+  </section>
+  <div class="story-grid">
+    {% for post in posts %}
+      <article class="post-card">
+        <div class="post-card-author">
+          <img class="article-img" src="{{ post.author.profile.image.url }}" data-fallback-url="{{ profile_image_fallback_url }}" alt="{{ post.author.username }}'s profile picture">
+          <div class="article-metadata">
+            <a href="{% url 'user-posts' post.author.username %}">{{ post.author }}</a>
+            <time datetime="{{ post.date_posted|date:'c' }}">{{ post.date_posted|date:"M d, Y" }}</time>
+          </div>
+        </div>
+        <div class="post-card-body">
+          <h2><a class="article-title" href="{% url 'post-detail' post.id %}">{{ post.title }}</a></h2>
+          <p class="article-content">{{ post.content|truncatewords:45 }}</p>
+          {% include "portfolio/_post_conversation.html" %}
+          <div class="story-card-actions">
+            <a class="story-read-link" href="{% url 'post-detail' post.id %}">Read story <span aria-hidden="true">↗</span></a>
+            <a class="story-join-link" href="{% url 'post-detail' post.id %}#comments-heading">Join conversation</a>
+          </div>
+        </div>
+      </article>
+    {% empty %}
+      <div class="empty-state story-grid-empty">
+        <h2>No stories yet.</h2>
+        <p>There’s always a first one. Head back to the latest stories or start writing.</p>
+        {% if user.is_authenticated and user.username == view.kwargs.username %}
+          <a class="btn btn-primary" href="{% url 'post-create' %}">Write your first post</a>
+        {% else %}
+          <a class="btn btn-primary" href="{% url 'portfolio-home' %}">Browse stories</a>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+
+  {% if is_paginated %}
+    <nav class="pagination" aria-label="Post pages">
+      {% if page_obj.has_previous %}
+        <a class="btn btn-outline-info" href="?page={{ page_obj.previous_page_number }}">← Newer</a>
+      {% endif %}
+      <span class="btn btn-info" aria-current="page">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+      {% if page_obj.has_next %}
+        <a class="btn btn-outline-info" href="?page={{ page_obj.next_page_number }}">Older →</a>
+      {% endif %}
+    </nav>
+  {% endif %}
+{% endblock content %}

@@ -1,0 +1,487 @@
+{% extends "portfolio/base.html" %}
+{% load pipeline_filters %}
+{% block content %}
+  <article class="pipeline-studio">
+      <header class="pipeline-run-hero">
+        <div class="pipeline-studio-topline">
+          <a class="pipeline-back-link" href="{% url 'pipeline-history' %}">← Run history</a>
+          <span class="pipeline-status pipeline-status-{{ run.status|lower }}">{{ run.get_status_display }}</span>
+          <a class="btn btn-outline-danger" href="{% url 'pipeline-delete' run.pk %}">Delete run</a>
+        </div>
+        <span class="eyebrow">Output Studio · Your analysis</span>
+        <h1>{{ run.title }}</h1>
+        <p class="pipeline-run-meta">
+          {{ run.created_at|date:"M d, Y · H:i" }}
+          {% if run.problem_type %}<span>{{ run.problem_type }}</span>{% endif %}
+          {% if run.target_column %}<span>Target: {{ run.target_column }}</span>{% endif %}
+        </p>
+        {% if run.status == 'COMPLETED' %}
+          <nav class="pipeline-step-nav" aria-label="Jump to workflow section">
+            <a href="#pipeline-health"><span>01</span> Data health</a>
+            <a href="#pipeline-eda"><span>02</span> Explore</a>
+            <a href="#pipeline-recipe"><span>03</span> Recipe</a>
+            <a href="#pipeline-models"><span>04</span> Models</a>
+            <a href="#pipeline-outputs"><span>05</span> Outputs</a>
+          </nav>
+        {% endif %}
+      </header>
+
+    {% if run.status == 'FAILED' %}
+      <div class="pipeline-error" role="alert">
+        <strong>This run could not complete.</strong>
+        <p>{{ run.error_message }}</p>
+        <a class="btn btn-outline-info" href="{% url 'pipeline-upload' %}">Try another CSV</a>
+      </div>
+    {% elif run.status != 'COMPLETED' %}
+      <div
+        class="pipeline-pending"
+        role="status"
+        data-pipeline-run-status
+        data-status-url="{{ status_url }}"
+      >
+        <h2>Workflow {{ run.get_status_display|lower }}</h2>
+        <p data-run-progress>{{ run.progress_message|default:"Waiting for a worker." }}</p>
+        <p>Queued source files are temporary and are removed after processing succeeds or fails.</p>
+        <a class="btn btn-outline-info" href="{{ run.get_absolute_url }}">Refresh results</a>
+      </div>
+    {% else %}
+      <section class="pipeline-health-panel" id="pipeline-health" aria-labelledby="data-health-heading">
+        <div class="section-heading">
+          <div><span class="eyebrow">Step 1 · Rugged data</span><h2 id="data-health-heading">Data health</h2></div>
+        </div>
+        <div class="pipeline-health-grid">
+          <div><strong>{{ run.raw_profile.rows }}</strong><span>rows</span></div>
+          <div><strong>{{ run.raw_profile.cols }}</strong><span>columns</span></div>
+          <div><strong>{{ run.raw_profile.missingness_percent }}%</strong><span>missing cells</span></div>
+          <div><strong>{{ run.raw_profile.duplicate_rows }}</strong><span>duplicate rows</span></div>
+          <div><strong>{{ run.raw_profile.rows_with_outliers }}</strong><span>rows with IQR outliers</span></div>
+          <div><strong>{{ run.results_payload.summary.rows_missing_target }}</strong><span>rows missing target</span></div>
+          {% if run.results_payload.summary.group_column %}
+            <div><strong>{{ run.results_payload.summary.rows_missing_group }}</strong><span>labeled rows excluded for missing group</span></div>
+          {% endif %}
+        </div>
+        <details class="pipeline-details">
+          <summary>Column types &amp; missingness</summary>
+          <div class="table-responsive">
+            <table class="pipeline-table">
+              <thead><tr><th>Column</th><th>Type</th><th>Missing</th><th>Outliers</th></tr></thead>
+              <tbody>
+                {% for column in profile_columns %}
+                  <tr>
+                    <th scope="row">{{ column.name }}</th>
+                    <td>{{ column.dtype }}</td>
+                    <td>{{ column.missing.count }} ({{ column.missing.percentage }}%)</td>
+                    <td>{{ column.outliers.count|default:"—" }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </details>
+        {% if run.raw_profile.common_missingness_patterns %}
+          <details class="pipeline-details">
+            <summary>Common missingness patterns</summary>
+            <p>These are co-occurring missing-value patterns, not evidence that values are missing at random.</p>
+            <div class="table-responsive">
+              <table class="pipeline-table">
+                <thead><tr><th>Columns missing together</th><th>Rows</th><th>Share</th></tr></thead>
+                <tbody>
+                  {% for pattern in run.raw_profile.common_missingness_patterns %}
+                    <tr>
+                      <td>{{ pattern.missing_columns|join:", " }}</td>
+                      <td>{{ pattern.rows }}</td>
+                      <td>{{ pattern.percentage }}%</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        {% endif %}
+      </section>
+
+      <section class="pipeline-eda-panel" id="pipeline-eda" aria-labelledby="eda-heading">
+        <span class="eyebrow">Explore · Explain the shape of the data</span>
+        <h2 id="eda-heading">Exploratory analysis</h2>
+        <p>
+          {{ run.raw_profile.numeric_summary|length }} numeric columns ·
+          {{ run.raw_profile.categorical_summary|length }} categorical columns ·
+          {{ run.raw_profile.date_summary|length }} date columns
+        </p>
+        {% if run.raw_profile.target_summary %}
+          <div class="pipeline-target-summary">
+            <strong>Target overview</strong>
+            <span>{{ run.raw_profile.target_summary.kind|capfirst }}</span>
+            <span>{{ run.raw_profile.target_summary.labeled_rows }} labeled rows</span>
+            {% if run.raw_profile.target_summary.class_count %}
+              <span>{{ run.raw_profile.target_summary.class_count }} classes</span>
+              <span>Largest class {{ run.raw_profile.target_summary.largest_class_percentage }}%</span>
+            {% endif %}
+          </div>
+        {% endif %}
+        {% if run.raw_profile.quality_alerts %}
+          <div class="pipeline-quality-alerts" role="note">
+            <strong>Data-quality signals to review</strong>
+            <ul>
+              {% for alert in run.raw_profile.quality_alerts %}
+                <li>{{ alert }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% else %}
+          <p class="pipeline-no-alerts">No high-priority quality signals were detected by these basic checks.</p>
+        {% endif %}
+        {% if run.raw_profile.target_leakage_screen %}
+          <div class="pipeline-leakage-panel" role="note" aria-labelledby="leakage-screen-heading">
+            <strong id="leakage-screen-heading">Target-leakage screen</strong>
+            {% if run.raw_profile.target_leakage_screen.status == 'not_applicable' %}
+              <p>This screen needs a supervised target, so it was not run.</p>
+            {% elif run.raw_profile.target_leakage_screen.candidates %}
+              <p>Review these suspiciously target-like features before trusting model scores. Signals are prompts, not proof of leakage.</p>
+              <ul>
+                {% for candidate in run.raw_profile.target_leakage_screen.candidates %}
+                  <li>
+                    <strong>{{ candidate.feature }}</strong> · {% if candidate.signal == 'exact_target_copy' %}Exact target copy{% else %}Near-perfect numeric association{% endif %}
+                    ({{ candidate.overlap_rows }} rows; {{ candidate.target_coverage_percentage }}% target coverage{% if candidate.correlation != None %}; Pearson r={{ candidate.correlation }}{% endif %})
+                  </li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              <p>No exact target copies or near-perfect numeric associations were detected among features covering at least 10 usable rows and 80% of labeled targets. This limited check cannot rule out leakage from timing, groups, preprocessing, or data provenance.</p>
+            {% endif %}
+            <p class="pipeline-leakage-method">Leakage means using information unavailable at prediction time. <a href="https://scikit-learn.org/stable/common_pitfalls.html#data-leakage" target="_blank" rel="noopener noreferrer">Read scikit-learn’s guidance</a>.</p>
+          </div>
+        {% endif %}
+        {% if run.raw_profile.numeric_summary %}
+          <details class="pipeline-details" open>
+            <summary>Numeric distributions &amp; quantiles</summary>
+            <div class="table-responsive">
+              <table class="pipeline-table">
+                <thead><tr><th>Column</th><th>Count</th><th>Min</th><th>Median</th><th>P95</th><th>P99</th><th>Max</th></tr></thead>
+                <tbody>
+                  {% for name, stats in run.raw_profile.numeric_summary.items %}
+                    <tr>
+                      <th scope="row">{{ name }}</th>
+                      <td>{{ stats.count }}</td>
+                      <td>{{ stats.min }}</td>
+                      <td>{{ stats.median }}</td>
+                      <td>{{ stats.p95 }}</td>
+                      <td>{{ stats.p99 }}</td>
+                      <td>{{ stats.max }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        {% endif %}
+        {% if run.raw_profile.categorical_summary %}
+          <details class="pipeline-details">
+            <summary>Category cardinality &amp; concentration</summary>
+            <div class="table-responsive">
+              <table class="pipeline-table">
+                <thead><tr><th>Column</th><th>Unique categories</th><th>Largest category share</th></tr></thead>
+                <tbody>
+                  {% for name, stats in run.raw_profile.categorical_summary.items %}
+                    <tr>
+                      <th scope="row">{{ name }}</th>
+                      <td>{{ stats.unique_count }}</td>
+                      <td>{{ stats.most_frequent_percentage }}%</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        {% endif %}
+        {% if run.raw_profile.top_correlations %}
+          <details class="pipeline-details">
+            <summary>Strongest numeric associations</summary>
+            <p class="model-safety-note">Pearson correlation is descriptive, may be distorted by outliers, and does not imply causation.</p>
+            <div class="table-responsive">
+              <table class="pipeline-table">
+                <thead><tr><th>Column pair</th><th>Correlation</th></tr></thead>
+                <tbody>
+                  {% for pair in run.raw_profile.top_correlations %}
+                    <tr><th scope="row">{{ pair.left }} × {{ pair.right }}</th><td>{{ pair.correlation }}</td></tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        {% endif %}
+      </section>
+
+      <section class="pipeline-recipe-panel" id="pipeline-recipe" aria-labelledby="recipe-heading">
+        <span class="eyebrow">Step 2 · Clean &amp; engineer</span>
+        <h2 id="recipe-heading">Cleaning &amp; feature recipe</h2>
+        <div class="pipeline-recipe-summary">
+          <span>{{ run.cleaning_recipe.imputed_columns|length }} imputed columns</span>
+          <span>{{ run.cleaning_recipe.rare_category_groups|length }} rare-category groups</span>
+          <span>{{ run.cleaning_recipe.date_features|length }} date features</span>
+          <span>{{ run.cleaning_recipe.interaction_features|length }} interaction/ratio features</span>
+        </div>
+        <details class="pipeline-details">
+          <summary>Inspect applied steps</summary>
+          <ul class="assumption-list">
+            {% for step, enabled in run.cleaning_recipe.steps.items %}
+              <li>{{ step|capfirst|cut:"_" }}: {% if enabled %}enabled{% else %}disabled{% endif %}</li>
+            {% endfor %}
+          </ul>
+          <p>Target columns are excluded from imputation, scaling, and feature engineering.</p>
+        </details>
+      </section>
+
+      <section class="pipeline-model-panel" id="pipeline-models" aria-labelledby="models-heading">
+        <span class="eyebrow">Step 3 · Recommend &amp; run</span>
+        <h2 id="models-heading">Model recommendations &amp; validation</h2>
+        <p class="model-safety-note">
+          Candidates are ranked by {{ run.results_payload.summary.selection_metric }}.
+          {% if run.problem_type == 'UNSUPERVISED' %}
+            No target was supplied, so anomaly, clustering, and dimension-reduction results are descriptive rather than predictive validation. Silhouette scores measure cluster separation, not decision quality.
+          {% elif run.results_payload.model_summary.validation_strategy == 'TIME' %}
+            {% if run.results_payload.model_summary.cross_validation_folds %}
+              Ranking uses expanding-window {{ run.results_payload.model_summary.cross_validation_folds }}-fold cross-validation.
+            {% else %}
+              Expanding-window cross-validation was unavailable for this sample.
+            {% endif %}
+            The final holdout contains later dates from {{ run.results_payload.model_summary.validation_start }} through {{ run.results_payload.model_summary.validation_end }}; training data ends at {{ run.results_payload.model_summary.training_end }}. Rows sharing a date stay together. Uneven time intervals can make fold durations differ.
+          {% elif run.results_payload.model_summary.validation_strategy == 'GROUP' %}
+            {% if run.results_payload.model_summary.cross_validation_folds %}
+              Ranking uses group-separated {{ run.results_payload.model_summary.cross_validation_folds }}-fold cross-validation.
+            {% else %}
+              Group-separated cross-validation was unavailable for this sample.
+            {% endif %}
+            The group column ({{ run.results_payload.model_summary.group_column }}) is excluded as a model feature, and its values never cross the training/validation boundary. Rows missing the group value are excluded from supervised evaluation.
+          {% elif run.results_payload.model_summary.cross_validation_folds %}
+            Ranking uses {{ run.results_payload.model_summary.cross_validation_folds }}-fold cross-validation on training rows; the separate 20% holdout is shown as a final check.
+          {% else %}
+            This sample is too small or has too few examples in a class for cross-validation, so results use a deterministic holdout{% if run.problem_type == 'CLASSIFICATION' %} stratified by class where possible{% endif %}.
+          {% endif %}
+          Treat all scores as exploratory, not production validation.
+        </p>
+        {% if run.results_payload.model_summary.holdout_metric_intervals.available %}
+          <div class="pipeline-validation-caveat">
+            <strong>Approximate holdout uncertainty intervals</strong>
+            <div class="pipeline-metric-list">
+              {% for metric, interval in run.results_payload.model_summary.holdout_metric_intervals.metrics.items %}
+                <span><strong>{{ metric|metric_label }}</strong>{{ interval.lower }}–{{ interval.upper }}</span>
+              {% endfor %}
+            </div>
+            <p>{{ run.results_payload.model_summary.holdout_metric_intervals.note }}</p>
+          </div>
+        {% elif run.problem_type != 'UNSUPERVISED' %}
+          <p class="pipeline-validation-caveat">{{ run.results_payload.model_summary.holdout_metric_intervals.note }}</p>
+        {% endif %}
+        {% if run.problem_type != 'UNSUPERVISED' and run.results_payload.validation_agreement %}
+          <aside class="pipeline-validation-check pipeline-validation-check-{{ run.results_payload.validation_agreement.status }}" aria-labelledby="validation-agreement-heading">
+            <span class="eyebrow">Selection-sensitivity check · {{ run.results_payload.validation_agreement.candidate_count }} comparable candidates</span>
+            <h3 id="validation-agreement-heading">Do cross-validation and holdout point to the same candidate?</h3>
+            {% if run.results_payload.validation_agreement.status == 'aligned' %}
+              <p>Both comparisons rank <strong>{{ run.results_payload.validation_agreement.cv_leader }}</strong> first by {{ run.results_payload.validation_agreement.metric }}.</p>
+            {% elif run.results_payload.validation_agreement.status == 'diverged' %}
+              <p>The cross-validation leader is <strong>{{ run.results_payload.validation_agreement.cv_leader }}</strong>; the holdout leader is <strong>{{ run.results_payload.validation_agreement.holdout_leader }}</strong>. This split disagreement is a prompt to gather more validation evidence.</p>
+            {% else %}
+              <p>{{ run.results_payload.validation_agreement.note }}</p>
+            {% endif %}
+            <p class="pipeline-validation-caveat">This is descriptive, not a selection rule. Avoid repeated tuning against the holdout; prefer external or deployment-matched validation before relying on a model.</p>
+          </aside>
+        {% endif %}
+        {% for model in run.recommended_models %}
+          {% if model.is_best %}
+            <div class="pipeline-target-summary">
+              <strong>Top candidate</strong>
+              <span>{{ model.name }}</span>
+              {% if run.problem_type == 'REGRESSION' %}
+                {% if model.cross_validation.metrics.rmse %}<span>CV RMSE: {{ model.cross_validation.metrics.rmse.mean }} ± {{ model.cross_validation.metrics.rmse.std }}</span>{% endif %}
+                {% if model.metrics.rmse %}<span>Holdout RMSE: {{ model.metrics.rmse }}</span>{% endif %}
+              {% elif run.problem_type == 'CLASSIFICATION' %}
+                {% if model.cross_validation.metrics.balanced_accuracy %}<span>CV balanced accuracy: {{ model.cross_validation.metrics.balanced_accuracy.mean }} ± {{ model.cross_validation.metrics.balanced_accuracy.std }}</span>{% endif %}
+                {% if model.metrics.balanced_accuracy %}<span>Holdout balanced accuracy: {{ model.metrics.balanced_accuracy }}</span>{% endif %}
+              {% endif %}
+            </div>
+          {% endif %}
+        {% endfor %}
+        <details class="pipeline-details">
+          <summary>Compare all {{ run.recommended_models|length }} candidates</summary>
+          <div class="pipeline-model-list" aria-label="Model candidate comparisons">
+            {% for model in run.recommended_models %}
+              <article class="pipeline-model-card{% if model.is_best %} pipeline-model-card-best{% endif %}">
+                <div class="pipeline-model-card-heading">
+                  <h3>{{ model.name }}</h3>
+                  <span class="pipeline-model-status pipeline-model-status-{{ model.status }}">{{ model.status|capfirst }}</span>
+                </div>
+                {% if model.is_best %}<span class="pipeline-best-tag">Top evaluated candidate</span>{% endif %}
+                <p class="pipeline-model-reason">{{ model.reason }}</p>
+                {% if run.problem_type == 'REGRESSION' %}
+                  <div class="pipeline-score-highlight">
+                    {% if model.cross_validation.metrics.rmse %}<span><small>CV · RMSE</small><strong>{{ model.cross_validation.metrics.rmse.mean }} <small>± {{ model.cross_validation.metrics.rmse.std }}</small></strong></span>{% endif %}
+                    {% if model.metrics.rmse %}<span><small>Holdout · RMSE</small><strong>{{ model.metrics.rmse }}</strong></span>{% endif %}
+                  </div>
+                {% elif run.problem_type == 'CLASSIFICATION' %}
+                  <div class="pipeline-score-highlight">
+                    {% if model.cross_validation.metrics.balanced_accuracy %}<span><small>CV · balanced accuracy</small><strong>{{ model.cross_validation.metrics.balanced_accuracy.mean }} <small>± {{ model.cross_validation.metrics.balanced_accuracy.std }}</small></strong></span>{% endif %}
+                    {% if model.metrics.balanced_accuracy %}<span><small>Holdout · balanced accuracy</small><strong>{{ model.metrics.balanced_accuracy }}</strong></span>{% endif %}
+                  </div>
+                {% endif %}
+                <details class="pipeline-model-metrics">
+                  <summary>{% if run.problem_type == 'UNSUPERVISED' %}Show descriptive diagnostics{% else %}Show all validation metrics{% endif %}</summary>
+                  {% if run.problem_type != 'UNSUPERVISED' %}
+                    <div class="pipeline-score-grid">
+                      <section>
+                        <h4>Cross-validation</h4>
+                        <div class="pipeline-metric-list">
+                          {% for metric, values in model.cross_validation.metrics.items %}
+                            <span><strong>{{ metric|metric_label }}</strong>{{ values.mean }} <small>± {{ values.std }}</small></span>
+                          {% empty %}<p>Not available for this run.</p>{% endfor %}
+                        </div>
+                      </section>
+                      <section>
+                        <h4>Holdout check</h4>
+                        <div class="pipeline-metric-list">
+                          {% for metric, value in model.metrics.items %}
+                            <span><strong>{{ metric|metric_label }}</strong>{{ value }}</span>
+                          {% empty %}<p>Not run.</p>{% endfor %}
+                        </div>
+                      </section>
+                    </div>
+                  {% else %}
+                    <div class="pipeline-metric-list">
+                      {% for metric, value in model.metrics.items %}
+                        <span><strong>{{ metric|metric_label }}</strong>{{ value }}</span>
+                      {% empty %}<p>No descriptive metrics were generated.</p>{% endfor %}
+                    </div>
+                  {% endif %}
+                </details>
+              </article>
+            {% endfor %}
+          </div>
+        </details>
+        {% if run.problem_type != 'UNSUPERVISED' %}
+          <details class="pipeline-details">
+            <summary>How to read the model scores</summary>
+            <ul class="assumption-list">
+              <li>Balanced accuracy averages recall across classes; macro-F1 weights each class equally. Higher is better for both.</li>
+              <li>Accuracy is the share of correct predictions and can be misleading when classes are imbalanced.</li>
+              <li>ROC-AUC measures ranking; log loss and Brier score assess predicted probabilities. Lower is better for loss scores, and probabilities are not automatically calibrated.</li>
+              <li>For regression, RMSE penalizes large errors more than MAE; R² compares predictions with a mean baseline. Match the metric to the decision you need to make.</li>
+              <li>Cross-validation mean ± SD summarizes fold performance; the separate holdout is exploratory and should not be repeatedly tuned against.</li>
+              <li>Group-separated folds keep all rows from each selected group together. This does not control every source of dependence; choose groups that match the deployment setting.</li>
+            </ul>
+          </details>
+        {% endif %}
+        {% if run.results_payload.feature_importances %}
+          <h3>Feature signal (univariate / model-provided)</h3>
+          <ul class="pipeline-feature-list">
+            {% for item in run.results_payload.feature_importances %}
+              <li><strong>{{ item.feature }}</strong><span>{{ item.importance }}</span></li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+        {% if run.results_payload.residual_stats %}
+          <div class="pipeline-residual-summary">
+            <strong>Validation residuals</strong>
+            <span>MAE {{ run.results_payload.residual_stats.mae }}</span>
+            <span>RMSE {{ run.results_payload.residual_stats.rmse }}</span>
+            <span>Mean error {{ run.results_payload.residual_stats.mean_error }}</span>
+          </div>
+        {% endif %}
+      </section>
+
+      <section class="pipeline-output-panel" id="pipeline-outputs" aria-labelledby="outputs-heading">
+        <span class="eyebrow">Step 4 · Choose outputs</span>
+        <h2 id="outputs-heading">Your Output Studio</h2>
+        <div class="pipeline-download-actions">
+          {% if show_report %}
+            <a class="btn btn-outline-info" href="{% url 'pipeline-report-md' run.pk %}">Download Markdown</a>
+            <a class="btn btn-outline-info" href="{% url 'pipeline-report-html' run.pk %}">Download HTML</a>
+          {% endif %}
+          {% if cleaned_preview %}
+            <a class="btn btn-outline-info" href="{% url 'pipeline-cleaned-csv' run.pk %}">Download cleaned sample CSV</a>
+          {% endif %}
+          {% if run.analysis_manifest %}
+            <a class="btn btn-outline-info" href="{% url 'analysis-manifest' run.pk %}">Download reproducibility manifest</a>
+          {% endif %}
+          <a class="btn btn-primary" href="{% url 'pipeline-upload' %}">Run another workflow</a>
+        </div>
+
+        {% if chart_specs %}
+          <div class="pipeline-charts" aria-label="Interactive workflow charts">
+            {{ chart_specs|json_script:"pipeline-chart-data" }}
+            {% for chart in chart_specs %}
+              <details class="pipeline-chart"{% if forloop.first %} open{% endif %}>
+                <summary>{{ chart.title }}</summary>
+                <div class="pipeline-chart-renderer" data-chart-index="{{ forloop.counter0 }}"></div>
+              </details>
+            {% endfor %}
+          </div>
+        {% elif 'charts' in run.selected_outputs %}
+          <p class="scenario-empty">No chartable data was available for this run.</p>
+        {% endif %}
+
+        {% if show_report %}
+          <section class="pipeline-report" aria-labelledby="report-heading">
+            <div class="pipeline-report-card">
+              <div>
+                <span class="eyebrow">A closer read</span>
+                <h3 id="report-heading">Analytical report</h3>
+                <p>Open a focused reading view, copy the Markdown, or download a formatted version.</p>
+              </div>
+              <div class="pipeline-report-actions">
+                <button class="btn btn-primary" type="button" data-open-report>Read report</button>
+                <button class="btn btn-outline-info" type="button" data-copy-pipeline-report>Copy Markdown</button>
+              </div>
+            </div>
+            <dialog class="pipeline-report-dialog" data-report-dialog aria-modal="true" aria-labelledby="report-dialog-heading">
+              <div class="pipeline-report-dialog-content">
+                <div class="pipeline-report-dialog-heading">
+                  <div>
+                    <span class="eyebrow">Output Studio · Reading view</span>
+                    <h2 id="report-dialog-heading">Analytical report</h2>
+                  </div>
+                  <button class="btn btn-outline-info" type="button" data-close-report>Close report</button>
+                </div>
+                <div class="pipeline-report-reading-grid{% if cleaned_preview %} has-preview{% endif %}">
+                  <div class="pipeline-report-reading-pane">
+                    <div class="pipeline-report-content">{{ report_html|safe }}</div>
+                  </div>
+                  {% if cleaned_preview %}
+                    <aside class="pipeline-report-preview-pane" aria-labelledby="report-preview-heading">
+                      <div>
+                        <h3 id="report-preview-heading">Cleaned sample preview</h3>
+                        <p>
+                          Each row is one cleaned record. Numbers are rounded for display; the CSV download keeps full precision.
+                          {% if run.cleaning_recipe.steps.scale_numeric %}
+                            Non-constant numeric features use standardized values; the target is unchanged.
+                          {% endif %}
+                        </p>
+                      </div>
+                      {% include "portfolio/_cleaned_preview_table.html" %}
+                    </aside>
+                  {% endif %}
+                </div>
+                <pre id="pipeline-report-copy" hidden>{{ run.report_markdown }}</pre>
+                <p class="pipeline-copy-status" data-copy-status aria-live="polite"></p>
+              </div>
+            </dialog>
+          </section>
+        {% endif %}
+
+        {% if cleaned_preview %}
+          <section class="pipeline-preview" aria-labelledby="preview-heading">
+            <h3 id="preview-heading">Cleaned sample preview</h3>
+            <p>
+              Each row is one cleaned record; column headings identify the fields.
+              Numbers are shown to at most four decimal places; very small values use scientific notation. The CSV download keeps full precision.
+              {% if run.cleaning_recipe.steps.scale_numeric %}
+                Non-constant numeric features are standardized: 0 is the column mean and ±1 is one standard deviation away. Their original units no longer apply; the target is unchanged.
+              {% endif %}
+              Preview capped at {{ cleaned_preview.row_limit }} rows and {{ cleaned_preview.column_limit }} columns. The download contains only this preview, never the original upload.
+            </p>
+            {% include "portfolio/_cleaned_preview_table.html" %}
+          </section>
+        {% endif %}
+      </section>
+    {% endif %}
+  </article>
+{% endblock content %}

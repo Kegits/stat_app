@@ -1,0 +1,9 @@
+{% extends "portfolio/base.html" %}
+{% block content %}
+<section class="account-card text-center">
+  <span class="eyebrow">Until next time</span>
+  <h1>You’re signed out.</h1>
+  <p class="form-help mb-4">Thanks for being part of the conversation. Come back anytime.</p>
+  <a class="btn btn-primary" href="{% url 'login' %}">Sign in again</a>
+</section>
+{% endblock content %}

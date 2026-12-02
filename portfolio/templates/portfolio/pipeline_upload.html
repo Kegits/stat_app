@@ -1,0 +1,95 @@
+{% extends "portfolio/base.html" %}
+{% block content %}
+  <section class="hero-panel pipeline-hero">
+    <span class="eyebrow">Data Decision Lab · private preflight</span>
+    <h1>Find the data problem before it becomes a model problem.</h1>
+    <p>Scan a CSV in your browser, spot missingness and duplicates, check target coverage, then choose a validation strategy that matches how predictions will be used.</p>
+    <p class="model-safety-note">
+      This workflow supports classification and regression with a target, plus unlabeled anomaly detection and clustering. Reinforcement learning needs ordered state, action, reward, and transition data; ordinary independent CSV rows are not enough, so this workflow does not train an RL agent.
+    </p>
+  </section>
+
+  <section class="pipeline-form-card" aria-labelledby="pipeline-form-heading">
+    <h2 id="pipeline-form-heading">Configure your workflow</h2>
+    <div class="privacy-notice" role="note">
+      <strong>Do not upload sensitive data.</strong>
+      <p>Never upload PII, customer records, confidential actuarial or company data, or sensitive attributes. Preflight scans run in this browser. Submitting queues server-side processing; the original CSV is temporarily stored in the private database queue and deleted after success or failure. Profiles, metrics, and any outputs you select—including a cleaned sample preview—remain in your private run.</p>
+    </div>
+    <form class="pipeline-upload-form" method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      {% for field in form %}
+        {% if field.name == 'title' or field.name == 'file' or field.name == 'csv_text' or field.name == 'target_column' or field.name == 'problem_type' or field.name == 'validation_strategy' or field.name == 'time_column' or field.name == 'group_column' %}
+          {% if field.name == 'file' %}
+            <div class="pipeline-file-picker" data-pipeline-file-picker>
+              <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+              <span class="pipeline-drop-hint">Drop a CSV here or browse files · max 3 MB</span>
+            </div>
+          {% elif field.name == 'time_column' %}
+            <div class="pipeline-time-column-field" data-time-column-field hidden>
+              <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+              {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+              {% for error in field.errors %}<div class="field-error" role="alert">{{ error }}</div>{% endfor %}
+            </div>
+          {% elif field.name == 'group_column' %}
+            <div class="pipeline-group-column-field" data-group-column-field hidden>
+              <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+              {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+              {% for error in field.errors %}<div class="field-error" role="alert">{{ error }}</div>{% endfor %}
+            </div>
+          {% else %}
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+          {% endif %}
+          {% if field.name == 'target_column' %}
+            <datalist id="pipeline-target-options"></datalist>
+            <small class="pipeline-target-status" data-target-suggestion-status aria-live="polite">
+              Choose a column after selecting a file or pasting CSV data.
+            </small>
+          {% endif %}
+          {% if field.name != 'time_column' and field.name != 'group_column' %}
+            {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+            {% for error in field.errors %}<div class="field-error" role="alert">{{ error }}</div>{% endfor %}
+          {% endif %}
+        {% endif %}
+      {% endfor %}
+
+      <section class="pipeline-preflight" data-csv-preflight aria-labelledby="preflight-heading" hidden>
+        <div class="pipeline-preflight-heading">
+          <div>
+            <span class="eyebrow">Browser-only · no upload yet</span>
+            <h3 id="preflight-heading">Dataset preflight</h3>
+          </div>
+          <span class="pipeline-preflight-badge" data-preflight-status>Waiting for data</span>
+        </div>
+        <div class="pipeline-preflight-metrics" data-preflight-metrics></div>
+        <div class="pipeline-preflight-findings" data-preflight-findings role="status" aria-live="polite"></div>
+        <div class="pipeline-preflight-columns" data-preflight-columns></div>
+        <p class="pipeline-preflight-privacy">Your rows stay on this device during this scan. Submit the form only when you are ready to process this CSV.</p>
+      </section>
+
+      <fieldset class="pipeline-recipe-options">
+        <legend>Cleaning &amp; feature recipe</legend>
+        {% for field in form %}
+          {% if field.name == 'impute_missing' or field.name == 'missing_indicators' or field.name == 'group_rare_categories' or field.name == 'scale_numeric' or field.name == 'log_transform' or field.name == 'clip_outliers' or field.name == 'derive_date_features' or field.name == 'engineer_interactions' %}
+            <label class="pipeline-checkbox">
+              {{ field }}<span>{{ field.label }}</span>
+            </label>
+            {% for error in field.errors %}<div class="field-error" role="alert">{{ error }}</div>{% endfor %}
+          {% endif %}
+        {% endfor %}
+      </fieldset>
+
+      <fieldset class="pipeline-output-options">
+        <legend>Choose outputs</legend>
+        <p>Select the artifacts you want in your Output Studio.</p>
+        {{ form.outputs }}
+        {% for error in form.outputs.errors %}<div class="field-error" role="alert">{{ error }}</div>{% endfor %}
+      </fieldset>
+      {% for error in form.non_field_errors %}<div class="field-error" role="alert">{{ error }}</div>{% endfor %}
+      <button class="btn btn-primary" type="submit">Run data workflow</button>
+    </form>
+  </section>
+{% endblock content %}

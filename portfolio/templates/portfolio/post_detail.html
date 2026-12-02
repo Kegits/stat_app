@@ -1,0 +1,65 @@
+{% extends "portfolio/base.html" %}
+{% load mentions %}
+{% block content %}
+  <article class="post-detail-card">
+    <div class="article-metadata">
+      <img class="article-img" src="{{ object.author.profile.image.url }}" data-fallback-url="{{ profile_image_fallback_url }}" alt="{{ object.author.username }}'s profile picture">
+      <a href="{% url 'user-posts' object.author.username %}">{{ object.author }}</a>
+      <span aria-hidden="true">·</span>
+      <time datetime="{{ object.date_posted|date:'c' }}">{{ object.date_posted|date:"M d, Y" }}</time>
+    </div>
+    <h1 class="post-detail-title">{{ object.title }}</h1>
+    {% if object.author == user %}
+      <div class="post-actions">
+        <a class="btn btn-outline-info btn-sm" href="{% url 'post-update' object.id %}">Edit story</a>
+        <a class="btn btn-outline-danger btn-sm" href="{% url 'post-delete' object.id %}">Delete</a>
+      </div>
+    {% elif user.is_authenticated %}
+      <form class="post-actions" action="{% url 'messaging:start-with-user' object.author.username %}" method="post">
+        {% csrf_token %}
+        <button class="btn btn-outline-info btn-sm" type="submit">Message {{ object.author.username }}</button>
+      </form>
+    {% endif %}
+    <div class="post-detail-content">{{ object.content|linebreaks }}</div>
+  </article>
+
+  <section class="social-section" aria-labelledby="comments-heading">
+    <div class="section-heading">
+      <div>
+        <span class="eyebrow">Keep it going</span>
+        <h2 id="comments-heading">Conversation <span class="comment-count">{{ object.comments.count }}</span></h2>
+        <p>Share a thought. Mention someone with @username to let them know.</p>
+      </div>
+    </div>
+
+    {% if user.is_authenticated %}
+      <form class="comment-composer" action="{% url 'post-comment-create' object.pk %}" method="post">
+        {% csrf_token %}
+        {{ comment_form.body }}
+        {% for error in comment_form.body.errors %}
+          <div class="field-error" role="alert">{{ error }}</div>
+        {% endfor %}
+        <button class="btn btn-primary" type="submit">Post comment</button>
+      </form>
+    {% else %}
+      <p class="sign-in-prompt"><a href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in</a> to join the conversation.</p>
+    {% endif %}
+
+    <div class="comment-list">
+      {% for comment in object.comments.all %}
+        <article class="comment-card">
+          <img class="comment-avatar" src="{{ comment.author.profile.image.url }}" data-fallback-url="{{ profile_image_fallback_url }}" alt="">
+          <div class="comment-body">
+            <div class="comment-meta">
+              <a href="{% url 'user-posts' comment.author.username %}">{{ comment.author.username }}</a>
+              <time datetime="{{ comment.created_at|date:'c' }}">{{ comment.created_at|date:"M d, Y · g:i a" }}</time>
+            </div>
+            <p>{{ comment|render_mentions|linebreaksbr }}</p>
+          </div>
+        </article>
+      {% empty %}
+        <p class="comments-empty">No comments yet. Start the conversation.</p>
+      {% endfor %}
+    </div>
+  </section>
+{% endblock content %}

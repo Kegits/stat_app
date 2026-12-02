@@ -1,0 +1,22 @@
+{% extends "portfolio/base.html" %}
+{% load crispy_forms_tags %}
+{% block content %}
+  <section class="account-card">
+    <div class="form-heading">
+      <span class="eyebrow">Good to have you back</span>
+      <h1>Welcome back.</h1>
+      <p>Sign in to pick up the conversation.</p>
+    </div>
+    <form method="post">
+      {% csrf_token %}
+      {{ form|crispy }}
+      <div class="d-flex flex-wrap align-items-center justify-content-between mb-3">
+        <a href="{% url 'password_reset' %}">Forgot password?</a>
+        <button class="btn btn-primary" type="submit">Sign in</button>
+      </div>
+    </form>
+    <div class="border-top pt-3 mt-3">
+      <small class="text-muted">New around here? <a href="{% url 'register' %}">Create an account</a></small>
+    </div>
+  </section>
+{% endblock content %}

@@ -1,0 +1,13 @@
+{% extends "portfolio/base.html" %}
+{% block content %}
+  <section class="content-section">
+    <span class="eyebrow">This can’t be undone</span>
+    <h1>Delete this dataset profile?</h1>
+    <p class="form-help mb-4">This permanently removes the saved profile for <strong>“{{ object.name }}”</strong>. It does not delete any asset hosted outside this platform.</p>
+    <form method="post">
+      {% csrf_token %}
+      <button class="btn btn-danger" type="submit">Yes, delete profile</button>
+      <a class="btn btn-outline-secondary ml-2" href="{{ object.get_absolute_url }}">Keep profile</a>
+    </form>
+  </section>
+{% endblock content %}

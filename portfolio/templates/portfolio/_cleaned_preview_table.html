@@ -1,0 +1,11 @@
+{% load pipeline_filters %}
+<div class="table-responsive">
+  <table class="pipeline-table" aria-label="Cleaned sample preview">
+    <thead><tr>{% for column in cleaned_preview.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for row in cleaned_preview.rows %}
+        <tr>{% for value in row %}<td>{{ value|preview_value }}</td>{% endfor %}</tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

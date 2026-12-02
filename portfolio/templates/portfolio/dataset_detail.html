@@ -1,0 +1,60 @@
+{% extends "portfolio/base.html" %}
+{% block content %}
+  <article class="post-detail-card dataset-detail-card">
+    {% if dataset.is_pro_only %}<span class="pro-badge">Pro dataset</span>{% else %}<span class="domain-badge">Dataset profile</span>{% endif %}
+    <div class="article-metadata">
+      <span>Uploaded by {{ dataset.uploader.username }}</span>
+      <time datetime="{{ dataset.created_at|date:'c' }}">{{ dataset.created_at|date:"M d, Y" }}</time>
+    </div>
+    <h1 class="post-detail-title">{{ dataset.name }}</h1>
+    {% if user.is_authenticated and dataset.uploader_id == user.id %}
+      <a class="btn btn-outline-danger" href="{% url 'dataset-delete' dataset.slug %}">Delete profile</a>
+    {% endif %}
+    <p>{{ dataset.description|linebreaksbr }}</p>
+    <p class="sample-window">{{ dataset.row_count }} rows · {{ dataset.column_count }} columns</p>
+    {% if dataset.source_notes %}<p><strong>Source notes:</strong> {{ dataset.source_notes|linebreaksbr }}</p>{% endif %}
+
+    {% if can_access_private_details %}
+      <section class="analysis-detail-section" aria-labelledby="schema-heading">
+        <h2 id="schema-heading">Schema &amp; missingness</h2>
+        <div class="table-responsive">
+          <table class="dataset-schema-table">
+            <thead>
+              <tr><th>Column</th><th>Inferred type</th><th>Missing</th><th>Summary</th></tr>
+            </thead>
+            <tbody>
+              {% for column in schema_columns %}
+                <tr>
+                  <th scope="row">{{ column.name }}</th>
+                  <td>{{ column.details.type }}</td>
+                  <td>
+                    {{ column.missing.missing_count }} ({{ column.missing.missing_percentage }}%)
+                  </td>
+                  <td>
+                    {% if column.details.min is not None %}
+                      Min {{ column.details.min }} · Median {{ column.details.median }} · Max {{ column.details.max }} · p95 {{ column.details.p95 }} · p99 {{ column.details.p99 }}
+                    {% else %}
+                      {{ column.details.non_missing_count }} observed · {{ column.details.unique_count }} unique
+                    {% endif %}
+                  </td>
+                </tr>
+              {% empty %}
+                <tr><td colspan="4">No column summary is available.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if dataset.file_url %}
+          <a class="btn btn-primary" href="{{ dataset.file_url }}" rel="noopener noreferrer">Open dataset asset <span aria-hidden="true">↗</span></a>
+        {% endif %}
+      </section>
+    {% else %}
+      <section class="pro-unlock-card" aria-label="Pro dataset access">
+        <span class="eyebrow">Pro access</span>
+        <h2>Unlock the full dataset profile</h2>
+        <p>Column-level schema, missingness details, and any linked dataset asset are available to active Pro subscribers.</p>
+        <a class="btn btn-primary" href="{% url 'pro-checkout' %}">Explore Pro access</a>
+      </section>
+    {% endif %}
+  </article>
+{% endblock content %}

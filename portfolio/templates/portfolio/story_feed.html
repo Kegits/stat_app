@@ -1,0 +1,50 @@
+{% extends "portfolio/base.html" %}
+{% block content %}
+  <section class="hero-panel">
+    <span class="eyebrow">Community stories</span>
+    <h1>Conversations beyond the analysis.</h1>
+    <p>Read community posts and join the conversation.</p>
+    {% if user.is_authenticated %}
+      <a class="btn btn-hero" href="{% url 'post-create' %}">Share a story <span aria-hidden="true">↗</span></a>
+    {% else %}
+      <a class="btn btn-hero" href="{% url 'register' %}">Join the community <span aria-hidden="true">↗</span></a>
+    {% endif %}
+  </section>
+  <div class="section-heading">
+    <div><span class="eyebrow">Community posts</span><h2>Recent stories</h2></div>
+  </div>
+  <div class="story-grid">
+    {% for post in posts %}
+      <article class="post-card">
+        <div class="post-card-author">
+          <img class="article-img" src="{{ post.author.profile.image.url }}" data-fallback-url="{{ profile_image_fallback_url }}" alt="{{ post.author.username }}'s profile picture">
+          <div class="article-metadata">
+            <a href="{% url 'user-posts' post.author.username %}">{{ post.author }}</a>
+            <time datetime="{{ post.date_posted|date:'c' }}">{{ post.date_posted|date:"M d, Y" }}</time>
+          </div>
+        </div>
+        <div class="post-card-body">
+          <h3><a class="article-title" href="{% url 'post-detail' post.id %}">{{ post.title }}</a></h3>
+          <p class="article-content">{{ post.content|truncatewords:45 }}</p>
+          {% include "portfolio/_post_conversation.html" %}
+          <div class="story-card-actions">
+            <a class="story-read-link" href="{% url 'post-detail' post.id %}">Read story <span aria-hidden="true">↗</span></a>
+            <a class="story-join-link" href="{% url 'post-detail' post.id %}#comments-heading">Join conversation</a>
+          </div>
+        </div>
+      </article>
+    {% empty %}
+      <div class="empty-state story-grid-empty">
+        <h2>No community stories yet.</h2>
+        <p>Browse the latest <a href="{% url 'portfolio-home' %}">analyses</a> in the meantime.</p>
+      </div>
+    {% endfor %}
+  </div>
+  {% if is_paginated %}
+    <nav class="pagination" aria-label="Story pages">
+      {% if page_obj.has_previous %}<a class="btn btn-outline-info" href="?page={{ page_obj.previous_page_number }}">← Newer</a>{% endif %}
+      <span class="btn btn-info" aria-current="page">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+      {% if page_obj.has_next %}<a class="btn btn-outline-info" href="?page={{ page_obj.next_page_number }}">Older →</a>{% endif %}
+    </nav>
+  {% endif %}
+{% endblock content %}

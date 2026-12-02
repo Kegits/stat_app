@@ -1,0 +1,10 @@
+{% extends "portfolio/base.html" %}
+{% block content %}
+  <section class="about-panel">
+    <span class="eyebrow">About the platform</span>
+    <h1>Evidence deserves a stress test.</h1>
+    <p>Greenline Analytics publishes actuarial, statistical, and data science analyses with explicit assumptions, uncertainty summaries, and peer challenges.</p>
+    <p>Scenario outputs are pre-computed for transparency and predictable performance. They are not a substitute for validating methods against the underlying data.</p>
+    <a class="btn btn-primary" href="{% url 'portfolio-home' %}">Explore analyses <span aria-hidden="true">↗</span></a>
+  </section>
+{% endblock content %}

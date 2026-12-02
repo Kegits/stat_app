@@ -1,0 +1,47 @@
+{% extends "portfolio/base.html" %}
+{% block content %}
+  <section class="hero-panel pipeline-hero">
+    <span class="eyebrow">Your private workspace</span>
+    <h1>Data workflow runs</h1>
+    <p>Review queued analyses, statistical tests, model baselines, charts, and reports. Runs are visible only to their owner.</p>
+    <div class="hero-actions">
+      <a class="btn btn-hero" href="{% url 'analysis-start' %}">Choose an analysis</a>
+      <a class="btn btn-hero" href="{% url 'pipeline-upload' %}">Start a workflow</a>
+    </div>
+  </section>
+  <div class="pipeline-run-list">
+    {% for run in runs %}
+      <article class="pipeline-run-card">
+        <div class="pipeline-run-heading">
+          <div>
+            <span class="pipeline-status pipeline-status-{{ run.status|lower }}">{{ run.get_status_display }}</span>
+            {% if run.workflow_type == 'STATISTICAL' %}
+              <span class="domain-badge">Statistical test</span>
+            {% elif run.problem_type %}
+              <span class="domain-badge">{{ run.problem_type }}</span>
+            {% endif %}
+          </div>
+          <time datetime="{{ run.created_at|date:'c' }}">{{ run.created_at|date:"M d, Y · H:i" }}</time>
+        </div>
+        <h2><a href="{{ run.get_absolute_url }}">{{ run.title }}</a></h2>
+        {% if run.target_column %}<p>Target · {{ run.target_column }}</p>{% endif %}
+        {% if run.raw_profile.rows %}<p class="sample-window">{{ run.raw_profile.rows }} rows · {{ run.raw_profile.cols }} columns · {{ run.raw_profile.missingness_percent }}% missing</p>{% endif %}
+        {% if run.status == 'FAILED' and run.error_message %}<p class="pipeline-error">{{ run.error_message }}</p>{% endif %}
+      </article>
+    {% empty %}
+      <div class="empty-state">
+        <span class="eyebrow">No runs yet</span>
+        <h2>Start with a small, non-sensitive CSV.</h2>
+        <p>Choose your cleaning recipe and output formats before the workflow runs.</p>
+        <a class="btn btn-primary" href="{% url 'pipeline-upload' %}">Start a workflow</a>
+      </div>
+    {% endfor %}
+  </div>
+  {% if is_paginated %}
+    <nav class="pagination" aria-label="Pipeline run pages">
+      {% if page_obj.has_previous %}<a class="btn btn-outline-info" href="?page={{ page_obj.previous_page_number }}">Newer</a>{% endif %}
+      <span class="btn btn-info" aria-current="page">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+      {% if page_obj.has_next %}<a class="btn btn-outline-info" href="?page={{ page_obj.next_page_number }}">Older</a>{% endif %}
+    </nav>
+  {% endif %}
+{% endblock content %}

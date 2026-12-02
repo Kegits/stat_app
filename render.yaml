@@ -1,0 +1,19 @@
+services:
+  - type: worker
+    name: greenline-analytics-worker
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: python manage.py process_pipeline_jobs --poll-interval 1
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: SECRET_KEY
+        sync: false
+      - key: DEBUG
+        value: "0"
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false

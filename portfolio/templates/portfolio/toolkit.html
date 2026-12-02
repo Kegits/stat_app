@@ -1,0 +1,23 @@
+{% extends "portfolio/base.html" %}
+{% block content %}
+  <section class="content-section toolkit-panel">
+    <span class="eyebrow">Toolkit access</span>
+    <span class="domain-badge">{{ post.get_domain_display }}</span>
+    <h1>{{ post.title }}</h1>
+    {% if can_access_asset %}
+      {% if post.pro_asset_url %}
+        <p>Your access is available. Open the analysis toolkit below.</p>
+        <a class="btn btn-primary" href="{{ post.pro_asset_url }}" rel="noopener noreferrer">Open toolkit <span aria-hidden="true">↗</span></a>
+      {% else %}
+        <p>No downloadable toolkit has been attached to this analysis yet.</p>
+      {% endif %}
+    {% else %}
+      <p>This toolkit is part of Pro. Upgrade to unlock the download and supporting materials.</p>
+      <a class="btn btn-primary" href="{% url 'pro-checkout' %}">Explore Pro access</a>
+      {% if not user.is_authenticated %}
+        <p class="sign-in-prompt"><a href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in</a> if you already have Pro access.</p>
+      {% endif %}
+    {% endif %}
+    <a class="toolkit-back-link" href="{{ post.get_absolute_url }}">← Back to the analysis</a>
+  </section>
+{% endblock content %}

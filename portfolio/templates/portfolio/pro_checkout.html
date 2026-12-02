@@ -1,0 +1,23 @@
+{% extends "portfolio/base.html" %}
+{% block content %}
+  <section class="content-section toolkit-panel">
+    <span class="eyebrow">Pro subscription</span>
+    <h1>Unlock the quantitative toolkit library.</h1>
+    <p>Choose a payment provider to create a checkout reference. Payment initiation must be connected to your provider account before accepting payments.</p>
+    {% if checkout_reference %}
+      <div class="checkout-reference" role="status">
+        <strong>{{ provider }} checkout reference</strong>
+        <code>{{ checkout_reference }}</code>
+        <p>Complete payment through your configured provider using this reference. Access is activated only after a verified callback.</p>
+      </div>
+    {% else %}
+      <form class="checkout-form" method="post">
+        {% csrf_token %}
+        <label for="{{ form.provider.id_for_label }}">Payment provider</label>
+        {{ form.provider }}
+        {% for error in form.provider.errors %}<div class="field-error" role="alert">{{ error }}</div>{% endfor %}
+        <button class="btn btn-primary" type="submit">Create checkout reference</button>
+      </form>
+    {% endif %}
+  </section>
+{% endblock content %}

@@ -1,0 +1,35 @@
+{% extends "portfolio/base.html" %}
+{% block content %}
+  <section class="hero-panel pipeline-hero">
+    <span class="eyebrow">Guided analysis · start with a question</span>
+    <h1>What do you want to learn from your data?</h1>
+    <p>Choose the question first. Greenline will route you to a statistical test or a predictive workflow and show the assumptions that matter.</p>
+  </section>
+
+  <section class="pipeline-form-card analysis-guide-card" aria-labelledby="analysis-goal-heading">
+    <h2 id="analysis-goal-heading">Choose an analysis goal</h2>
+    <form method="post">
+      {% csrf_token %}
+      {% for error in form.non_field_errors %}<div class="field-error" role="alert">{{ error }}</div>{% endfor %}
+      {% for choice in form.goal %}
+        <label class="analysis-goal-option">
+          {{ choice.tag }}
+          <span>
+            <strong>{{ choice.choice_label }}</strong>
+            {% if choice.data.value == 'COMPARE_GROUPS' %}
+              <small>Estimate a difference with a confidence interval and effect size.</small>
+            {% elif choice.data.value == 'RELATIONSHIP' %}
+              <small>Measure numeric or categorical association; association does not establish cause.</small>
+            {% elif choice.data.value == 'PREDICT' %}
+              <small>Compare supervised model candidates using a validation design that fits the data.</small>
+            {% else %}
+              <small>Profile data quality, distributions, and unsupervised patterns without a target.</small>
+            {% endif %}
+          </span>
+        </label>
+      {% endfor %}
+      {% for error in form.goal.errors %}<div class="field-error" role="alert">{{ error }}</div>{% endfor %}
+      <button class="btn btn-primary" type="submit">Continue</button>
+    </form>
+  </section>
+{% endblock content %}

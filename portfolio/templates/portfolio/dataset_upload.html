@@ -1,0 +1,22 @@
+{% extends "portfolio/base.html" %}
+{% block content %}
+  <section class="post-detail-card">
+    <span class="eyebrow">Privacy-first profiling</span>
+    <h1 class="post-detail-title">Upload a CSV for profiling</h1>
+    <div class="privacy-notice" role="note">
+      <strong>Do not upload sensitive data.</strong>
+      <p>Never upload PII, customer records, confidential actuarial or company data, or sensitive attributes. The raw CSV is read only for profiling and is not stored; only aggregate schema and missingness summaries are retained.</p>
+    </div>
+    <form class="dataset-upload-form" method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      {% for field in form %}
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+        {% for error in field.errors %}<div class="field-error" role="alert">{{ error }}</div>{% endfor %}
+      {% endfor %}
+      {% for error in form.non_field_errors %}<div class="field-error" role="alert">{{ error }}</div>{% endfor %}
+      <button class="btn btn-primary" type="submit">Profile CSV</button>
+    </form>
+  </section>
+{% endblock content %}

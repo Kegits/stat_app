@@ -1,0 +1,76 @@
+{% extends "portfolio/base.html" %}
+{% block content %}
+  <section class="hero-panel pipeline-hero">
+    <span class="eyebrow">Statistical Analysis · inference with context</span>
+    <h1>Test a specific question.</h1>
+    <p>Compare two groups, measure numeric association, or test whether categorical variables are associated. Results include effect sizes, uncertainty intervals where supported, and the assumptions to review.</p>
+    <div class="hero-actions">
+      <a class="btn btn-hero" href="{% url 'analysis-start' %}">Change analysis goal</a>
+    </div>
+  </section>
+
+  <section class="pipeline-form-card" aria-labelledby="statistical-form-heading">
+    <h2 id="statistical-form-heading">Configure a statistical test</h2>
+    <div class="privacy-notice" role="note">
+      <strong>Use non-sensitive data only.</strong>
+      <p>The CSV is processed for this calculation and discarded. Only aggregate summaries, selected column names, test results, and the reproducibility manifest are saved to your private run.</p>
+    </div>
+    <form method="post" enctype="multipart/form-data" data-statistical-form>
+      {% csrf_token %}
+      {% for error in form.non_field_errors %}<div class="field-error" role="alert">{{ error }}</div>{% endfor %}
+
+      <label for="{{ form.title.id_for_label }}">{{ form.title.label }}</label>
+      {{ form.title }}
+      {% for error in form.title.errors %}<div class="field-error" role="alert">{{ error }}</div>{% endfor %}
+
+      <div class="pipeline-file-picker">
+        <label for="{{ form.file.id_for_label }}">{{ form.file.label }}</label>
+        {{ form.file }}
+        <span class="pipeline-drop-hint">Choose a CSV · max 3 MB, 5,000 rows, 200 columns</span>
+      </div>
+      {% if form.file.help_text %}<small>{{ form.file.help_text }}</small>{% endif %}
+      {% for error in form.file.errors %}<div class="field-error" role="alert">{{ error }}</div>{% endfor %}
+
+      <label for="{{ form.analysis_type.id_for_label }}">Question type</label>
+      {{ form.analysis_type }}
+      {% for error in form.analysis_type.errors %}<div class="field-error" role="alert">{{ error }}</div>{% endfor %}
+      <datalist id="statistical-column-options"></datalist>
+
+      <div data-statistical-group-fields>
+        <label for="{{ form.outcome_columns.id_for_label }}">Numeric outcome column(s)</label>
+        {{ form.outcome_columns }}
+        {% if form.outcome_columns.help_text %}<small>{{ form.outcome_columns.help_text }}</small>{% endif %}
+        {% for error in form.outcome_columns.errors %}<div class="field-error" role="alert">{{ error }}</div>{% endfor %}
+
+        <label for="{{ form.group_column.id_for_label }}">Two-level grouping column</label>
+        {{ form.group_column }}
+        {% for error in form.group_column.errors %}<div class="field-error" role="alert">{{ error }}</div>{% endfor %}
+
+        <label for="{{ form.test.id_for_label }}">Test</label>
+        {{ form.test }}
+        {% for error in form.test.errors %}<div class="field-error" role="alert">{{ error }}</div>{% endfor %}
+      </div>
+
+      <div data-statistical-pair-fields hidden>
+        <label for="{{ form.column_a.id_for_label }}">First column</label>
+        {{ form.column_a }}
+        {% for error in form.column_a.errors %}<div class="field-error" role="alert">{{ error }}</div>{% endfor %}
+        <label for="{{ form.column_b.id_for_label }}">Second column</label>
+        {{ form.column_b }}
+        {% for error in form.column_b.errors %}<div class="field-error" role="alert">{{ error }}</div>{% endfor %}
+
+        <div data-statistical-correlation-fields>
+          <label for="{{ form.correlation_method.id_for_label }}">Correlation method</label>
+          {{ form.correlation_method }}
+          <small>Pearson measures linear association; Spearman measures monotonic rank association.</small>
+          {% for error in form.correlation_method.errors %}<div class="field-error" role="alert">{{ error }}</div>{% endfor %}
+        </div>
+        <p data-statistical-association-note class="model-safety-note" hidden>
+          Categorical association uses Fisher’s exact test for sparse 2×2 tables and Pearson chi-square otherwise.
+        </p>
+      </div>
+
+      <button class="btn btn-primary" type="submit">Run statistical analysis</button>
+    </form>
+  </section>
+{% endblock content %}

@@ -1,0 +1,38 @@
+{% extends "portfolio/base.html" %}
+{% block content %}
+  <section class="hero-panel">
+    <span class="eyebrow">Inspectable data summaries</span>
+    <h1>Datasets &amp; profiles</h1>
+    <p>Review dataset scope, missingness, and schema summaries before using a dataset in an analysis.</p>
+    <div class="hero-actions">
+      <a class="btn btn-hero" href="{% url 'dataset-upload' %}">Upload CSV</a>
+    </div>
+  </section>
+  <div class="story-grid dataset-grid">
+    {% for dataset in datasets %}
+      <article class="post-card dataset-card">
+        <div class="analysis-card-topline">
+          {% if dataset.is_pro_only %}<span class="pro-badge">Pro dataset</span>{% else %}<span class="domain-badge">Dataset profile</span>{% endif %}
+        </div>
+        <h2><a class="article-title" href="{{ dataset.get_absolute_url }}">{{ dataset.name }}</a></h2>
+        <p>{{ dataset.description|truncatewords:35 }}</p>
+        <p class="sample-window">{{ dataset.row_count }} rows · {{ dataset.column_count }} columns · {{ dataset.missing_percentage }}% missing</p>
+        <a class="story-read-link" href="{{ dataset.get_absolute_url }}">Review profile <span aria-hidden="true">↗</span></a>
+      </article>
+    {% empty %}
+      <div class="empty-state story-grid-empty">
+        <span class="eyebrow">No datasets yet</span>
+        <h2>Share a safe, aggregate profile.</h2>
+        <p>Upload a non-sensitive CSV to create a schema and missingness summary.</p>
+        <a class="btn btn-primary" href="{% url 'dataset-upload' %}">Upload CSV</a>
+      </div>
+    {% endfor %}
+  </div>
+  {% if is_paginated %}
+    <nav class="pagination" aria-label="Dataset pages">
+      {% if page_obj.has_previous %}<a class="btn btn-outline-info" href="?page={{ page_obj.previous_page_number }}">Newer</a>{% endif %}
+      <span class="btn btn-info" aria-current="page">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+      {% if page_obj.has_next %}<a class="btn btn-outline-info" href="?page={{ page_obj.next_page_number }}">Older</a>{% endif %}
+    </nav>
+  {% endif %}
+{% endblock content %}

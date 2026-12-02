@@ -1,0 +1,120 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en" data-theme="{% if user.is_authenticated %}{{ user.profile.theme_mode }}{% else %}system{% endif %}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta name="theme-color" content="#123d2b">
+    <meta name="description" content="Quantitative analysis and stress-tests for actuarial, statistical, and data science decisions.">
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.0.0/dist/css/bootstrap.min.css" integrity="sha384-Gn5384xqQ1aoWXA+058RXPxPg6fy4IWvTNh0E263XmFcJlSAwiGgFAW/dAiS6JXm" crossorigin="anonymous">
+    <link rel="stylesheet" href="{% static 'portfolio/main.css' %}">
+    <script src="{% static 'portfolio/main.js' %}"></script>
+    {% block extra_head %}{% endblock %}
+    {% if title %}
+          <title>{{ title }} · Greenline Analytics</title>
+    {% else %}
+          <title>Greenline Analytics · Evidence under stress</title>
+    {% endif %}
+</head>
+<body>
+    <header class="site-header">
+        <nav class="navbar navbar-expand-xl navbar-dark bg-steel fixed-top">
+            <div class="container">
+              <a class="navbar-brand" href="{% url 'portfolio-home' %}">
+                <span class="brand-mark" aria-hidden="true">G</span>
+                <span>Greenline Analytics</span>
+              </a>
+              <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarToggle" aria-controls="navbarToggle" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+              </button>
+              <div class="collapse navbar-collapse" id="navbarToggle">
+                <div class="navbar-nav mr-auto">
+                <a class="nav-item nav-link" href="{% url 'portfolio-home' %}">Home</a>
+                <a class="nav-item nav-link" href="{% url 'portfolio-about' %}">About</a>
+                <a class="nav-item nav-link" href="{% url 'dataset-list' %}">Datasets</a>
+                <a class="nav-item nav-link" href="{% url 'dataset-upload' %}">Upload CSV</a>
+                <a class="nav-item nav-link" href="{% url 'analysis-start' %}">Analyze</a>
+                <a class="nav-item nav-link" href="{% url 'pipeline-history' %}">Pipeline Lab</a>
+                <a class="nav-item nav-link" href="{% url 'pro-toolkits' %}">Pro Toolkits</a>
+                <a class="nav-item nav-link" href="{% url 'story-feed' %}">Community</a>
+                </div>
+                <div class="navbar-nav ml-auto">
+                  {% if user.is_authenticated %}
+                    {% if user.is_staff %}
+                      <a class="nav-item nav-link nav-cta" href="{% url 'admin:portfolio_analysispost_add' %}">Publish analysis <span aria-hidden="true">&nbsp;↗</span></a>
+                    {% endif %}
+                    <a class="nav-item nav-link" href="{% url 'messaging:inbox' %}">
+                      Inbox{% if unread_message_count %}<span class="nav-count">{{ unread_message_count }}</span>{% endif %}
+                    </a>
+                    <a class="nav-item nav-link" href="{% url 'notifications' %}">
+                      Mentions{% if unread_mention_count %}<span class="nav-count">{{ unread_mention_count }}</span>{% endif %}
+                    </a>
+                    <a class="nav-item nav-link profile-nav-link" href="{% url 'profile' %}">
+                      <img class="profile-nav-img" src="{{ user.profile.image.url }}" data-fallback-url="{{ profile_image_fallback_url }}" alt="">
+                      Profile
+                  </a>
+                  <form class="nav-logout-form" action="{% url 'logout' %}" method="post">
+                    {% csrf_token %}
+                    <button class="nav-item nav-link nav-logout-button" type="submit">Logout</button>
+                  </form>
+                {% else %}
+                  <a class="nav-item nav-link" href="{% url 'login' %}">Login</a>
+                  <a class="nav-item nav-link" href="{% url 'register' %}">Register</a>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </nav>
+      </header>
+      <main class="container page-shell">
+        <div class="row page-grid">
+          <div class="col-lg-8 main-column">
+            {% if messages %}
+              <div class="messages" role="status">
+                {% for message in messages %}
+                  <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+                {% endfor %}
+              </div>
+            {% endif %}
+            {% block content %}{% endblock %}
+          </div>
+          <aside class="col-lg-4 sidebar-column" aria-label="Analytical navigation">
+            <div class="sidebar-card">
+              <span class="sidebar-eyebrow">Evidence, challenged</span>
+              <h2>Quantitative insight with its assumptions in view.</h2>
+              <p>Explore actuarial, statistical, and data science claims alongside their uncertainty and peer scrutiny.</p>
+              <ul class="sidebar-links">
+                <li><a href="{% url 'portfolio-home' %}">Latest Actuarial &amp; Tail-Risk Briefs</a></li>
+                <li><a href="{% url 'portfolio-home' %}?sort=most_challenged#analysis-feed">Open Peer Challenges</a></li>
+                <li><a href="{% url 'dataset-list' %}">Datasets</a></li>
+                <li><a href="{% url 'pro-toolkits' %}">Pro Toolkits</a></li>
+                <li><a href="{% url 'dataset-upload' %}">Upload a CSV profile</a></li>
+                <li><a href="{% url 'analysis-start' %}">Choose a statistical analysis</a></li>
+                <li><a href="{% url 'pipeline-upload' %}">Clean, model &amp; report</a></li>
+                {% if user.is_authenticated %}
+                  {% if user.is_staff %}
+                    <li><a href="{% url 'admin:portfolio_analysispost_add' %}">Publish an analysis</a></li>
+                  {% endif %}
+                {% else %}
+                  <li><a href="{% url 'register' %}">Join the peer review</a></li>
+                {% endif %}
+              </ul>
+            </div>
+          </aside>
+        </div>
+      </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <p>© {% now "Y" %} Greenline Analytics</p>
+        <p>Quantitative claims, made inspectable.</p>
+      </div>
+    </footer>
+
+    <script src="https://code.jquery.com/jquery-3.2.1.slim.min.js" integrity="sha384-KJ3o2DKtIkvYIK3UENzmM7KCkRr/rE9/Qpg6aAZGJwFDMVNA/GpGFF93hXpG5KkN" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/popper.js@1.12.9/dist/umd/popper.min.js" integrity="sha384-ApNbgh9B+Y1QKtv3Rn7W3mgPxhU9K/ScQsAP7hUibX39j7fakFPskvXusvfa0b4Q" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.0.0/dist/js/bootstrap.min.js" integrity="sha384-JZR6Spejh4U02d8jOt6vLEHfe/JQGiRRSQQxSfFWpi1MquVdAyjUar5+76PVCmYl" crossorigin="anonymous"></script>
+     
+</body>
+</html>

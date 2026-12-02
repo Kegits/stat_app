@@ -1,0 +1,13 @@
+{% extends "portfolio/base.html" %}
+{% block content %}
+  <section class="content-section">
+    <span class="eyebrow">This can’t be undone</span>
+    <h1>Delete this workflow run?</h1>
+    <p class="form-help mb-4">This permanently removes <strong>“{{ object.title }}”</strong>, including its saved profile, reports, model results, and any retained cleaned preview.</p>
+    <form method="post">
+      {% csrf_token %}
+      <button class="btn btn-danger" type="submit">Yes, delete run</button>
+      <a class="btn btn-outline-secondary ml-2" href="{{ object.get_absolute_url }}">Keep run</a>
+    </form>
+  </section>
+{% endblock content %}

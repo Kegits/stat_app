@@ -1,0 +1,29 @@
+asgiref==3.10.0
+dj-database-url==3.0.1
+Django==5.2.8
+psycopg2-binary==2.9.11
+python-decouple==3.8
+python-dotenv==1.0.1
+sqlparse==0.5.3
+
+cloudinary==1.44.1
+# pinned to 0.3.0 (latest available on PyPI)
+django-cloudinary-storage==0.3.0
+
+# Form helpers used by templates
+django-crispy-forms
+crispy-bootstrap4
+
+# Storage backend helpers
+django-storages>=1.13.1
+ 
+# Imaging library required by PIL imports
+Pillow>=9.4.0
+joblib>=1.4,<2
+scikit-learn>=1.5,<2
+
+# Serverless WSGI adapter for platforms like Vercel
+serverless-wsgi>=0.7.0
+
+# WSGI server for production
+gunicorn>=20.1.0

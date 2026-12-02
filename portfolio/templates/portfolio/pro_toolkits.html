@@ -1,0 +1,25 @@
+{% extends "portfolio/base.html" %}
+{% block content %}
+  <section class="hero-panel">
+    <span class="eyebrow">Pro toolkits &amp; datasets</span>
+    <h1>Take the analysis into your workflow.</h1>
+    <p>Unlock supporting calculators, reproducibility assets, and curated datasets attached to selected research briefs.</p>
+    <div class="hero-actions">
+      <a class="btn btn-hero" href="{% url 'pro-checkout' %}">Explore Pro access <span aria-hidden="true">↗</span></a>
+    </div>
+  </section>
+  <div class="story-grid">
+    {% for post in analyses %}
+      <article class="post-card analysis-card">
+        <span class="domain-badge">{{ post.get_domain_display }}</span>
+        <h2><a class="article-title" href="{{ post.get_absolute_url }}">{{ post.title }}</a></h2>
+        <a class="story-read-link" href="{% url 'analysis-toolkit' post.slug %}">Toolkit access <span aria-hidden="true">↗</span></a>
+      </article>
+    {% empty %}
+      <div class="empty-state story-grid-empty">
+        <h2>Toolkits are on the way.</h2>
+        <p>There are no Pro materials published yet.</p>
+      </div>
+    {% endfor %}
+  </div>
+{% endblock content %}

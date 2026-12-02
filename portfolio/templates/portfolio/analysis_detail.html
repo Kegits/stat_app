@@ -1,0 +1,195 @@
+{% extends "portfolio/base.html" %}
+{% block content %}
+  <article class="post-detail-card analysis-detail-card">
+    <span class="domain-badge">{{ object.get_domain_display }}</span>
+    {% if object.is_pro %}<span class="pro-badge">Pro Toolkit</span>{% endif %}
+    <div class="article-metadata">
+      <a href="{% url 'user-posts' object.author.username %}">{{ object.author.username }}</a>
+      <time datetime="{{ object.created_at|date:'c' }}">{{ object.created_at|date:"M d, Y" }}</time>
+      <span>Version {{ object.version }}</span>
+    </div>
+    <h1 class="post-detail-title">{{ object.title }}</h1>
+    <section class="claim-panel">
+      <span class="eyebrow">Key claim</span>
+      <p>{{ object.key_claim }}</p>
+      <span class="uncertainty-pill">{{ object.uncertainty_summary }}</span>
+      <p class="sample-window">Sample window · {{ object.sample_window }}</p>
+    </section>
+
+    {% if object.datasets.all %}
+      <section class="analysis-detail-section" aria-labelledby="linked-datasets-heading">
+        <h2 id="linked-datasets-heading">Linked datasets</h2>
+        <div class="dataset-badges">
+          {% for dataset in object.datasets.all %}
+            <a class="dataset-badge" href="{{ dataset.get_absolute_url }}">
+              {{ dataset.name }} · {{ dataset.row_count }} rows
+              {% if not dataset.is_pro_only or has_pro_access %}· {{ dataset.missing_percentage }}% missing{% endif %}
+            </a>
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}
+
+    <section class="analysis-detail-section">
+      <h2>Assumptions</h2>
+      {% if object.assumptions %}
+        <ul class="assumption-list">
+          {% for assumption in object.assumptions %}
+            <li>{{ assumption }}</li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p>No assumptions have been listed for this analysis.</p>
+      {% endif %}
+    </section>
+
+    <section class="scenario-panel" aria-labelledby="scenario-heading">
+      <div class="section-heading">
+        <div>
+          <span class="eyebrow">Pre-computed sensitivity results</span>
+          <h2 id="scenario-heading">Scenario explorer</h2>
+          <p>These stored outputs are illustrative sensitivity cases, not live simulations.</p>
+        </div>
+      </div>
+      {% if object.scenario_grid %}
+        <label class="scenario-select-label" for="scenario-select">Select a scenario</label>
+        <select id="scenario-select" class="scenario-select"></select>
+        <div id="scenario-output" class="scenario-output" aria-live="polite">
+          <p>Select a scenario to inspect its metrics and assumptions.</p>
+        </div>
+      {% else %}
+        <p class="scenario-empty">No pre-computed scenario grid is available for this analysis.</p>
+      {% endif %}
+      {{ object.scenario_grid|json_script:"scenario-grid-data" }}
+      {{ object.assumptions|json_script:"analysis-assumptions-data" }}
+    </section>
+
+    {% if model_artifacts %}
+      <section class="model-scoring-panel" aria-labelledby="model-scoring-heading">
+        <span class="eyebrow">Optional live inference</span>
+        <h2 id="model-scoring-heading">Try the Model</h2>
+        <p class="model-safety-note">Scores are exploratory model outputs, not advice or guarantees. Inputs are checked against the published schema.</p>
+        {% if user.is_authenticated %}
+          {% for artifact in model_artifacts %}
+            <article class="model-artifact-card">
+              <h3>{{ artifact.name }} <span>{{ artifact.display_version }}</span></h3>
+              <p class="model-metadata">{{ artifact.model_type }}</p>
+              <p><strong>Output:</strong> {{ artifact.output_label }}</p>
+              {% if artifact.training_data_scope %}<p><strong>Training-data scope:</strong> {{ artifact.training_data_scope }}</p>{% endif %}
+              {% if artifact.uncertainty_summary %}<p><strong>Uncertainty:</strong> {{ artifact.uncertainty_summary }}</p>{% endif %}
+              {% if artifact.methodology_note %}<p>{{ artifact.methodology_note|linebreaksbr }}</p>{% endif %}
+              <form
+                class="model-test-form"
+                data-model-test-form
+                action="{% url 'analysis-model-score' object.slug artifact.pk %}"
+                method="post"
+              >
+                {% csrf_token %}
+                {% for field in artifact.input_fields %}
+                  <label for="model-{{ artifact.pk }}-{{ field.name }}">{{ field.label }}</label>
+                  {% if field.type == 'categorical' %}
+                    <select id="model-{{ artifact.pk }}-{{ field.name }}" name="{{ field.name }}" required>
+                      {% for choice in field.choices %}
+                        <option value="{{ choice }}" {% if field.value == choice %}selected{% endif %}>{{ choice }}</option>
+                      {% endfor %}
+                    </select>
+                  {% else %}
+                    <input
+                      id="model-{{ artifact.pk }}-{{ field.name }}"
+                      type="number"
+                      step="any"
+                      name="{{ field.name }}"
+                      value="{{ field.value }}"
+                      {% if field.has_minimum %}min="{{ field.minimum }}"{% endif %}
+                      {% if field.has_maximum %}max="{{ field.maximum }}"{% endif %}
+                      required
+                    >
+                  {% endif %}
+                {% endfor %}
+                <button class="btn btn-primary" type="submit">Score this input</button>
+              </form>
+              <div class="model-score-result" data-model-result aria-live="polite">
+                <p>Predictions are illustrative. Intervals or risk metrics appear only when the model provides them.</p>
+              </div>
+            </article>
+          {% endfor %}
+        {% else %}
+          <p class="sign-in-prompt"><a href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in</a> to try the attached model.</p>
+        {% endif %}
+      </section>
+    {% endif %}
+
+    <section class="analysis-detail-section">
+      <h2>Analysis</h2>
+      <div class="post-detail-content">{{ object.body|linebreaks }}</div>
+    </section>
+    {% if object.limitations %}
+      <section class="limitations-panel">
+        <h2>Limitations &amp; interpretation</h2>
+        <div>{{ object.limitations|linebreaks }}</div>
+      </section>
+    {% endif %}
+    <a class="btn btn-primary" href="{% url 'analysis-toolkit' object.slug %}">
+      {% if object.is_pro %}View Pro toolkit access{% else %}Related toolkit{% endif %}
+    </a>
+  </article>
+
+  <section class="social-section" aria-labelledby="challenges-heading">
+    <div class="section-heading">
+      <div>
+        <span class="eyebrow">Independent scrutiny</span>
+        <h2 id="challenges-heading">Peer challenges</h2>
+        <p>{{ open_challenges|length }} open · {{ resolved_challenges|length }} resolved</p>
+      </div>
+    </div>
+
+    {% if user.is_authenticated %}
+      <form class="comment-composer challenge-composer" action="{% url 'peer-challenge-create' object.slug %}" method="post">
+        {% csrf_token %}
+        <label for="{{ challenge_form.category.id_for_label }}">Challenge category</label>
+        {{ challenge_form.category }}
+        {% for error in challenge_form.category.errors %}<div class="field-error" role="alert">{{ error }}</div>{% endfor %}
+        <label for="{{ challenge_form.critique.id_for_label }}">What should be challenged?</label>
+        {{ challenge_form.critique }}
+        {% for error in challenge_form.critique.errors %}<div class="field-error" role="alert">{{ error }}</div>{% endfor %}
+        <label for="{{ challenge_form.proposed_check.id_for_label }}">Proposed diagnostic or check (optional)</label>
+        {{ challenge_form.proposed_check }}
+        {% for error in challenge_form.proposed_check.errors %}<div class="field-error" role="alert">{{ error }}</div>{% endfor %}
+        <button class="btn btn-primary" type="submit">Submit peer challenge</button>
+      </form>
+    {% else %}
+      <p class="sign-in-prompt"><a href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in</a> to submit a peer challenge.</p>
+    {% endif %}
+
+    <div class="challenge-list">
+      {% for challenge in open_challenges %}
+        <article class="comment-card challenge-card">
+          <div class="comment-body">
+            <div class="comment-meta">
+              <strong>{{ challenge.get_category_display }}</strong>
+              <span>Open · {{ challenge.challenger.username }} · {{ challenge.created_at|date:"M d, Y" }}</span>
+            </div>
+            <p>{{ challenge.critique|linebreaksbr }}</p>
+            {% if challenge.proposed_check %}<p><strong>Proposed check:</strong> {{ challenge.proposed_check|linebreaksbr }}</p>{% endif %}
+          </div>
+        </article>
+      {% endfor %}
+      {% for challenge in resolved_challenges %}
+        <article class="comment-card challenge-card challenge-resolved">
+          <div class="comment-body">
+            <div class="comment-meta">
+              <strong>{{ challenge.get_category_display }}</strong>
+              <span>Resolved in v{{ challenge.resolved_in_version }} · {{ challenge.challenger.username }}</span>
+            </div>
+            <p>{{ challenge.critique|linebreaksbr }}</p>
+            {% if challenge.proposed_check %}<p><strong>Proposed check:</strong> {{ challenge.proposed_check|linebreaksbr }}</p>{% endif %}
+          </div>
+        </article>
+      {% empty %}
+        {% if not open_challenges %}
+          <p class="comments-empty">No peer challenges yet. Add a constructive check or question.</p>
+        {% endif %}
+      {% endfor %}
+    </div>
+  </section>
+{% endblock content %}

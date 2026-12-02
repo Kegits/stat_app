@@ -1,0 +1,104 @@
+{% extends "portfolio/base.html" %}
+{% block content %}
+  <article class="pipeline-studio statistical-studio">
+    <header class="pipeline-run-hero">
+      <div class="pipeline-studio-topline">
+        <a class="pipeline-back-link" href="{% url 'pipeline-history' %}">← Analysis history</a>
+        <span class="pipeline-status pipeline-status-completed">Completed</span>
+        <a class="btn btn-outline-danger" href="{% url 'pipeline-delete' run.pk %}">Delete run</a>
+      </div>
+      <span class="eyebrow">Statistical Analysis · private result</span>
+      <h1>{{ run.title }}</h1>
+      <p class="pipeline-run-meta">
+        {{ run.created_at|date:"M d, Y · H:i" }}
+        <span>{{ run.results_payload.statistical_analysis.test_label }}</span>
+      </p>
+    </header>
+
+    {% with analysis=run.results_payload.statistical_analysis %}
+      <section class="pipeline-model-panel statistical-results-panel" aria-labelledby="statistical-results-heading">
+        <span class="eyebrow">Results · estimates before conclusions</span>
+        <h2 id="statistical-results-heading">{{ analysis.test_label }}</h2>
+        {% if analysis.type == 'group_comparison' %}
+          <p>Group comparison for <strong>{{ analysis.group_column }}</strong>: {{ analysis.group_labels|join:", " }}. {{ analysis.multiple_testing }}.</p>
+          <div class="statistical-results-grid">
+            {% for item in analysis.results %}
+              <article class="statistical-result-card">
+                <h3>{{ item.outcome }}</h3>
+                <div class="pipeline-metric-list">
+                  <span><strong>{{ item.group_a.label }}</strong>n={{ item.group_a.n }} · mean {{ item.group_a.mean }} · median {{ item.group_a.median }}</span>
+                  <span><strong>{{ item.group_b.label }}</strong>n={{ item.group_b.n }} · mean {{ item.group_b.mean }} · median {{ item.group_b.median }}</span>
+                  <span><strong>Mean difference</strong>{{ item.difference_in_means }}</span>
+                  <span><strong>95% difference interval</strong>{% if item.difference_ci_95 %}{{ item.difference_ci_95.0 }} to {{ item.difference_ci_95.1 }}{% else %}Not available{% endif %}</span>
+                  <span><strong>Effect · {{ item.effect_name }}</strong>{% if item.effect_size != None %}{{ item.effect_size }}{% else %}Not defined for zero pooled variance{% endif %}</span>
+                  <span><strong>95% effect interval</strong>{% if item.effect_ci_95 %}{{ item.effect_ci_95.0 }} to {{ item.effect_ci_95.1 }}{% else %}Not available for this test{% endif %}</span>
+                  <span><strong>Raw p-value</strong>{{ item.p_value }}</span>
+                  <span><strong>Holm-adjusted p-value</strong>{{ item.p_value_holm }}</span>
+                  <span><strong>Excluded rows</strong>{{ item.excluded_rows }}</span>
+                </div>
+                <details class="pipeline-details">
+                  <summary>Assumptions and cautions</summary>
+                  <ul class="assumption-list">{% for note in item.assumptions %}<li>{{ note }}</li>{% endfor %}</ul>
+                </details>
+              </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p>Columns: <strong>{{ analysis.columns.0 }}</strong> and <strong>{{ analysis.columns.1 }}</strong> · {{ analysis.n }} complete rows · {{ analysis.excluded_rows }} excluded rows.</p>
+          <div class="statistical-result-card">
+            <div class="pipeline-metric-list">
+              <span><strong>Test statistic</strong>{{ analysis.statistic }}</span>
+              <span><strong>Raw p-value</strong>{{ analysis.p_value }}</span>
+              <span><strong>Effect · {{ analysis.effect_name }}</strong>{{ analysis.effect_size }}</span>
+              <span><strong>95% effect interval</strong>{% if analysis.effect_ci_95 %}{{ analysis.effect_ci_95.0 }} to {{ analysis.effect_ci_95.1 }}{% else %}Not available{% endif %}</span>
+            </div>
+            {% if analysis.contingency_table %}
+              <div class="table-responsive">
+                <table class="pipeline-table">
+                  <thead>
+                    <tr><th scope="col">{{ analysis.columns.0 }}</th>
+                      {% for label in analysis.contingency_table.column_labels %}<th scope="col">{{ label }}</th>{% endfor %}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for row in analysis.contingency_table.rows %}
+                      <tr><th scope="row">{{ row.label }}</th>
+                        {% for count in row.counts %}<td>{{ count }}</td>{% endfor %}
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% endif %}
+            <details class="pipeline-details" open>
+              <summary>Assumptions and cautions</summary>
+              <ul class="assumption-list">{% for note in analysis.assumptions %}<li>{{ note }}</li>{% endfor %}</ul>
+            </details>
+          </div>
+        {% endif %}
+      </section>
+
+      <section class="pipeline-eda-panel" aria-labelledby="statistical-data-health-heading">
+        <span class="eyebrow">Data checks · before interpretation</span>
+        <h2 id="statistical-data-health-heading">Input summary</h2>
+        <p>{{ run.raw_profile.rows }} rows · {{ run.raw_profile.cols }} columns · {{ run.raw_profile.missingness_percent }}% missing cells · {{ run.raw_profile.duplicate_rows }} duplicate rows.</p>
+        {% if run.raw_profile.quality_alerts %}
+          <ul class="assumption-list">{% for alert in run.raw_profile.quality_alerts %}<li>{{ alert }}</li>{% endfor %}</ul>
+        {% endif %}
+      </section>
+    {% endwith %}
+
+    <section class="pipeline-output-panel">
+      <h2>Save or reproduce this analysis</h2>
+      <div class="pipeline-download-actions">
+        <a class="btn btn-outline-info" href="{% url 'pipeline-report-md' run.pk %}">Download report</a>
+        <a class="btn btn-outline-info" href="{% url 'analysis-manifest' run.pk %}">Download reproducibility manifest</a>
+        <a class="btn btn-primary" href="{% url 'statistical-analysis' %}">Run another test</a>
+      </div>
+      <details class="pipeline-details">
+        <summary>Analysis report</summary>
+        <div class="pipeline-report-content">{{ report_html|safe }}</div>
+      </details>
+    </section>
+  </article>
+{% endblock content %}
